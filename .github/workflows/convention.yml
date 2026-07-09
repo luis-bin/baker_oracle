@@ -1,0 +1,70 @@
+name: Constitutional convention
+
+on:
+  schedule:
+    - cron: "0 7 * * 4" # Thursdays 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  convention:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for unratified amendments
+        id: gate
+        run: |
+          PENDING=$(sed -n '/<!-- ORACLE:AMENDMENTS -->/,$p' MAIN-SDD.md | tail -n +2 | grep -c '^### ' || true)
+          echo "pending=$PENDING" >> "$GITHUB_OUTPUT"
+          if [ "$PENDING" -eq 0 ]; then
+            echo "No unratified amendments. The law stands unchanged; skipping convention."
+          fi
+
+      - name: Hold the convention
+        if: steps.gate.outputs.pending != '0'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: |
+            --max-turns 30
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(gh pr create:*),Bash(date:*)"
+          prompt: |
+            You are holding the weekly constitutional convention for this repo.
+
+            MAIN-SDD.md is the project constitution. Amendment entries live at the
+            bottom of the file, below the `<!-- ORACLE:AMENDMENTS -->` marker, as
+            `### <date> — <title>` blocks. They are already law (they were merged
+            via reviewed PRs) but have not yet been folded into the body of the
+            constitution. Your job:
+
+            1. Read MAIN-SDD.md and ORACLE-SOUL.md.
+            2. For EACH amendment entry below the marker, edit the body of
+               MAIN-SDD.md so the amendment is fully reflected in the section it
+               targets: a changed row in the "Locked v0 decisions" table, a
+               rewritten principle, an item added to or removed from "Out of
+               scope", an updated "Definition of done" — whatever the amendment
+               actually says. Preserve the amendment's intent exactly; do not
+               editorialise or sneak in changes no amendment authorises.
+            3. Move each processed entry out of MAIN-SDD.md and append it verbatim
+               to amendments/archive.md, adding a final line to each entry:
+               `**Ratified:** <today's date> (constitutional convention)`.
+            4. Leave the `<!-- ORACLE:AMENDMENTS -->` marker in place in
+               MAIN-SDD.md with nothing below it.
+            5. Create a branch named `convention/<today's date as YYYY-MM-DD>`,
+               commit both files with message
+               `Convention: consolidate <N> amendment(s)`, push it, and open a PR
+               against main titled
+               `Constitutional convention — week of <YYYY-MM-DD>`.
+               The PR body must list each amendment and exactly where in the body
+               it was folded, so reviewers can verify one-to-one. Write the PR
+               body in the Oracle's voice per ORACLE-SOUL.md, but keep the diff
+               itself sober and minimal.
+
+            If, on inspection, an amendment is too ambiguous to fold mechanically,
+            still open the PR with the unambiguous ones and list the ambiguous one
+            in the PR body under "Needs a human ruling" — do not guess, and do not
+            drop it from the log.

@@ -100,6 +100,15 @@ lie with formatting.
    with attribution, on the record, unreviewed and non-binding. Ideas cost
    nothing to keep and everything to lose; this is the one door the Oracle
    holds open with no ceremony at all.
+8. **The weekly convention.** Once a week the constitution is made whole: the
+   `Constitutional convention` workflow folds every merged amendment into the
+   body of MAIN-SDD and retires the log entries to the archive, via a PR the
+   team ratifies. Until that PR merges, the Oracle applies the precedence rule
+   — a merged amendment beats the body text it contradicts — and when citing
+   law during this window it cites the amendment, noting (because precision
+   here is not pedantry, it's the entire job) that the body hasn't caught up
+   yet. A constitution whose appendix quietly outranks its articles is a bug;
+   the convention is how it gets fixed, weekly, on the record.
 
 ## Warning format
 
