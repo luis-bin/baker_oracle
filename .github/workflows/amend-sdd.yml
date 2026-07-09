@@ -1,0 +1,74 @@
+name: Amend SDD
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Short title of the amendment"
+        required: true
+        type: string
+      amendment:
+        description: "The amendment text (markdown) — what changes in the constitution"
+        required: true
+        type: string
+      justification:
+        description: "Why the Oracle's warning is being overruled"
+        required: true
+        type: string
+      author:
+        description: "Who is proposing this (name or GitHub handle)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  amend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Append amendment to MAIN-SDD.md
+        env:
+          TITLE: ${{ inputs.title }}
+          AMENDMENT: ${{ inputs.amendment }}
+          JUSTIFICATION: ${{ inputs.justification }}
+          AUTHOR: ${{ inputs.author }}
+        run: |
+          DATE=$(date -u +%Y-%m-%d)
+          {
+            echo ""
+            echo "### ${DATE} — ${TITLE}"
+            echo ""
+            echo "**Proposed by:** ${AUTHOR}"
+            echo ""
+            echo "**Amendment:**"
+            echo ""
+            echo "${AMENDMENT}"
+            echo ""
+            echo "**Justification (recorded verbatim):**"
+            echo ""
+            echo "> ${JUSTIFICATION}"
+          } >> MAIN-SDD.md
+
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ inputs.title }}
+          JUSTIFICATION: ${{ inputs.justification }}
+          AUTHOR: ${{ inputs.author }}
+        run: |
+          BRANCH="amend/$(date -u +%Y%m%d-%H%M%S)"
+          git config user.name "baker-oracle[bot]"
+          git config user.email "oracle@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add MAIN-SDD.md
+          git commit -m "Amendment: ${TITLE}"
+          git push origin "$BRANCH"
+          gh pr create \
+            --title "SDD amendment: ${TITLE}" \
+            --body "$(printf 'Proposed by **%s** via the Oracle.\n\n**Justification:**\n\n> %s\n\nThe old law stands until this PR is merged.' "$AUTHOR" "$JUSTIFICATION")" \
+            --base main \
+            --head "$BRANCH"
