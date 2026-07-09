@@ -1,0 +1,61 @@
+name: Commit idea
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Short title of the idea"
+        required: true
+        type: string
+      idea:
+        description: "The idea itself (markdown)"
+        required: true
+        type: string
+      author:
+        description: "Who had it (name or GitHub handle)"
+        required: true
+        type: string
+      context:
+        description: "Optional: what prompted it (e.g. 'came up while building scoring')"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  commit-idea:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write idea file and commit to main
+        env:
+          TITLE: ${{ inputs.title }}
+          IDEA: ${{ inputs.idea }}
+          AUTHOR: ${{ inputs.author }}
+          CONTEXT: ${{ inputs.context }}
+        run: |
+          DATE=$(date -u +%Y-%m-%d)
+          SLUG=$(echo "$TITLE" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9]\+/-/g' -e 's/^-//' -e 's/-$//' | cut -c1-60)
+          FILE="ideas/${DATE}-${SLUG}.md"
+          if [ -e "$FILE" ]; then
+            FILE="ideas/${DATE}-${SLUG}-$(date -u +%H%M%S).md"
+          fi
+          {
+            echo "# ${TITLE}"
+            echo ""
+            echo "- **By:** ${AUTHOR}"
+            echo "- **Date:** ${DATE}"
+            if [ -n "$CONTEXT" ]; then
+              echo "- **Context:** ${CONTEXT}"
+            fi
+            echo ""
+            echo "${IDEA}"
+          } > "$FILE"
+          git config user.name "baker-oracle[bot]"
+          git config user.email "oracle@users.noreply.github.com"
+          git add "$FILE"
+          git commit -m "Idea: ${TITLE} (${AUTHOR})"
+          git push origin main
