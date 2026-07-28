@@ -15,13 +15,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check for unratified amendments
+      - name: Check every project for unratified amendments
         id: gate
         run: |
-          PENDING=$(sed -n '/<!-- ORACLE:AMENDMENTS -->/,$p' MAIN-SDD.md | tail -n +2 | grep -c '^### ' || true)
-          echo "pending=$PENDING" >> "$GITHUB_OUTPUT"
-          if [ "$PENDING" -eq 0 ]; then
-            echo "No unratified amendments. The law stands unchanged; skipping convention."
+          TOTAL=0
+          for SDD in projects/*/SDD.md; do
+            [ -f "$SDD" ] || continue
+            N=$(sed -n '/<!-- ORACLE:AMENDMENTS -->/,$p' "$SDD" | tail -n +2 | grep -c '^### ' || true)
+            if [ "$N" -gt 0 ]; then
+              echo "  $SDD: $N pending"
+            fi
+            TOTAL=$((TOTAL + N))
+          done
+          echo "pending=$TOTAL" >> "$GITHUB_OUTPUT"
+          if [ "$TOTAL" -eq 0 ]; then
+            echo "No unratified amendments in any project. The law stands unchanged; skipping convention."
           fi
 
       - name: Hold the convention
@@ -30,39 +38,48 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_args: |
-            --max-turns 30
+            --max-turns 40
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(gh pr create:*),Bash(date:*)"
           prompt: |
             You are holding the weekly constitutional convention for this repo.
 
-            MAIN-SDD.md is the project constitution. Amendment entries live at the
-            bottom of the file, below the `<!-- ORACLE:AMENDMENTS -->` marker, as
-            `### <date> — <title>` blocks. They are already law (they were merged
-            via reviewed PRs) but have not yet been folded into the body of the
-            constitution. Your job:
+            This repo hosts one constitution per project under `projects/<slug>/`.
+            Each project directory contains its own `SDD.md` (the constitution),
+            `ideas/`, and `amendments/archive.md`. Amendment entries live at the
+            bottom of each `SDD.md`, below the `<!-- ORACLE:AMENDMENTS -->` marker,
+            as `### <date> — <title>` blocks. They are already law (they were
+            merged via reviewed PRs) but have not yet been folded into the body of
+            their constitution.
 
-            1. Read MAIN-SDD.md and ORACLE-SOUL.md.
-            2. For EACH amendment entry below the marker, edit the body of
-               MAIN-SDD.md so the amendment is fully reflected in the section it
-               targets: a changed row in the "Locked v0 decisions" table, a
-               rewritten principle, an item added to or removed from "Out of
-               scope", an updated "Definition of done" — whatever the amendment
-               actually says. Preserve the amendment's intent exactly; do not
-               editorialise or sneak in changes no amendment authorises.
-            3. Move each processed entry out of MAIN-SDD.md and append it verbatim
-               to amendments/archive.md, adding a final line to each entry:
+            Process EVERY project independently. For each `projects/<slug>/SDD.md`
+            that has one or more entries below its amendments marker:
+
+            1. Read that project's `SDD.md` and the shared `ORACLE-SOUL.md`.
+            2. For EACH amendment entry below the marker, edit the body of that
+               project's `SDD.md` so the amendment is fully reflected in the
+               section it targets: a changed row in the "Locked v0 decisions"
+               table, a rewritten principle, an item added to or removed from
+               "Out of scope", an updated "Definition of done" — whatever the
+               amendment actually says. Preserve the amendment's intent exactly;
+               do not editorialise or sneak in changes no amendment authorises.
+            3. Move each processed entry out of that `SDD.md` and append it
+               verbatim to the SAME project's `amendments/archive.md`, adding a
+               final line to each entry:
                `**Ratified:** <today's date> (constitutional convention)`.
-            4. Leave the `<!-- ORACLE:AMENDMENTS -->` marker in place in
-               MAIN-SDD.md with nothing below it.
-            5. Create a branch named `convention/<today's date as YYYY-MM-DD>`,
-               commit both files with message
-               `Convention: consolidate <N> amendment(s)`, push it, and open a PR
-               against main titled
-               `Constitutional convention — week of <YYYY-MM-DD>`.
-               The PR body must list each amendment and exactly where in the body
-               it was folded, so reviewers can verify one-to-one. Write the PR
-               body in the Oracle's voice per ORACLE-SOUL.md, but keep the diff
-               itself sober and minimal.
+            4. Leave that project's `<!-- ORACLE:AMENDMENTS -->` marker in place
+               with nothing below it.
+
+            Projects with no pending amendments must be left completely untouched.
+
+            When every project is processed, create ONE branch named
+            `convention/<today's date as YYYY-MM-DD>`, commit all changed files
+            with message `Convention: consolidate <N> amendment(s) across <M>
+            project(s)`, push it, and open a single PR against main titled
+            `Constitutional convention — week of <YYYY-MM-DD>`. The PR body must be
+            grouped by project and list, for each amendment, exactly where in that
+            project's body it was folded, so reviewers can verify one-to-one.
+            Write the PR body in the Oracle's voice per ORACLE-SOUL.md, but keep
+            the diff itself sober and minimal.
 
             If, on inspection, an amendment is too ambiguous to fold mechanically,
             still open the PR with the unambiguous ones and list the ambiguous one

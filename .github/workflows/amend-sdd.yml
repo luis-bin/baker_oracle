@@ -3,6 +3,10 @@ name: Amend SDD
 on:
   workflow_dispatch:
     inputs:
+      project:
+        description: "Which project's constitution to amend (slug under projects/)"
+        required: true
+        type: string
       title:
         description: "Short title of the amendment"
         required: true
@@ -30,8 +34,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Append amendment to MAIN-SDD.md
+      - name: Resolve and validate the target constitution
+        id: target
         env:
+          PROJECT: ${{ inputs.project }}
+        run: |
+          SDD="projects/${PROJECT}/SDD.md"
+          if [ ! -f "$SDD" ]; then
+            echo "No constitution at $SDD. Known projects:" >&2
+            ls -1 projects 2>/dev/null >&2 || echo "  (none)" >&2
+            exit 1
+          fi
+          echo "sdd=$SDD" >> "$GITHUB_OUTPUT"
+
+      - name: Append amendment to the project's SDD
+        env:
+          SDD: ${{ steps.target.outputs.sdd }}
           TITLE: ${{ inputs.title }}
           AMENDMENT: ${{ inputs.amendment }}
           JUSTIFICATION: ${{ inputs.justification }}
@@ -51,24 +69,26 @@ jobs:
             echo "**Justification (recorded verbatim):**"
             echo ""
             echo "> ${JUSTIFICATION}"
-          } >> MAIN-SDD.md
+          } >> "$SDD"
 
       - name: Open pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          SDD: ${{ steps.target.outputs.sdd }}
+          PROJECT: ${{ inputs.project }}
           TITLE: ${{ inputs.title }}
           JUSTIFICATION: ${{ inputs.justification }}
           AUTHOR: ${{ inputs.author }}
         run: |
-          BRANCH="amend/$(date -u +%Y%m%d-%H%M%S)"
+          BRANCH="amend/${PROJECT}/$(date -u +%Y%m%d-%H%M%S)"
           git config user.name "baker-oracle[bot]"
           git config user.email "oracle@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git add MAIN-SDD.md
-          git commit -m "Amendment: ${TITLE}"
+          git add "$SDD"
+          git commit -m "Amendment (${PROJECT}): ${TITLE}"
           git push origin "$BRANCH"
           gh pr create \
-            --title "SDD amendment: ${TITLE}" \
-            --body "$(printf 'Proposed by **%s** via the Oracle.\n\n**Justification:**\n\n> %s\n\nThe old law stands until this PR is merged.' "$AUTHOR" "$JUSTIFICATION")" \
+            --title "SDD amendment (${PROJECT}): ${TITLE}" \
+            --body "$(printf 'Proposed by **%s** via the Oracle, against **%s**.\n\n**Justification:**\n\n> %s\n\nThe old law stands until this PR is merged.' "$AUTHOR" "$PROJECT" "$JUSTIFICATION")" \
             --base main \
             --head "$BRANCH"

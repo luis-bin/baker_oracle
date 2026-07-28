@@ -1,7 +1,7 @@
 # The idea ledger
 
 Ideas that were good but not now. Nothing in this directory is binding — the
-law lives in [MAIN-SDD.md](../MAIN-SDD.md) — but nothing in here is lost,
+law lives in [SDD.md](../SDD.md) — but nothing in here is lost,
 either.
 
 Each file is one idea, committed by the `Commit idea` workflow (usually via the

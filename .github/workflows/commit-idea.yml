@@ -3,6 +3,10 @@ name: Commit idea
 on:
   workflow_dispatch:
     inputs:
+      project:
+        description: "Which project's ledger to add to (slug under projects/)"
+        required: true
+        type: string
       title:
         description: "Short title of the idea"
         required: true
@@ -32,16 +36,23 @@ jobs:
 
       - name: Write idea file and commit to main
         env:
+          PROJECT: ${{ inputs.project }}
           TITLE: ${{ inputs.title }}
           IDEA: ${{ inputs.idea }}
           AUTHOR: ${{ inputs.author }}
           CONTEXT: ${{ inputs.context }}
         run: |
+          IDEAS_DIR="projects/${PROJECT}/ideas"
+          if [ ! -d "$IDEAS_DIR" ]; then
+            echo "No idea ledger at $IDEAS_DIR. Known projects:" >&2
+            ls -1 projects 2>/dev/null >&2 || echo "  (none)" >&2
+            exit 1
+          fi
           DATE=$(date -u +%Y-%m-%d)
           SLUG=$(echo "$TITLE" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9]\+/-/g' -e 's/^-//' -e 's/-$//' | cut -c1-60)
-          FILE="ideas/${DATE}-${SLUG}.md"
+          FILE="${IDEAS_DIR}/${DATE}-${SLUG}.md"
           if [ -e "$FILE" ]; then
-            FILE="ideas/${DATE}-${SLUG}-$(date -u +%H%M%S).md"
+            FILE="${IDEAS_DIR}/${DATE}-${SLUG}-$(date -u +%H%M%S).md"
           fi
           {
             echo "# ${TITLE}"
@@ -57,5 +68,5 @@ jobs:
           git config user.name "baker-oracle[bot]"
           git config user.email "oracle@users.noreply.github.com"
           git add "$FILE"
-          git commit -m "Idea: ${TITLE} (${AUTHOR})"
+          git commit -m "Idea (${PROJECT}): ${TITLE} (${AUTHOR})"
           git push origin main
