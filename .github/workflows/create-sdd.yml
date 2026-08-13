@@ -1,0 +1,88 @@
+name: Create SDD
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Slug for the new project under projects/ (lowercase, digits, hyphens)"
+        required: true
+        type: string
+      project_name:
+        description: "Display name for the new project"
+        required: true
+        type: string
+      sdd:
+        description: "The finished constitution markdown (full SDD.md body)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate the project slug
+        env:
+          PROJECT: ${{ inputs.project }}
+        run: |
+          if ! [[ "$PROJECT" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "Invalid project slug '$PROJECT' — must be lowercase letters, digits, and hyphens only." >&2
+            exit 1
+          fi
+
+      - name: Validate the project does not already exist
+        env:
+          PROJECT: ${{ inputs.project }}
+        run: |
+          DEST="projects/${PROJECT}"
+          if [ -e "$DEST" ]; then
+            echo "projects/${PROJECT} already exists — refusing to overwrite. Known projects:" >&2
+            ls -1 projects 2>/dev/null >&2 || echo "  (none)" >&2
+            exit 1
+          fi
+          if [ ! -d "templates/project" ]; then
+            echo "Error: template not found at templates/project." >&2
+            exit 1
+          fi
+
+      - name: Scaffold from template and write the drafted SDD
+        env:
+          PROJECT: ${{ inputs.project }}
+          SDD_CONTENT: ${{ inputs.sdd }}
+        run: |
+          DEST="projects/${PROJECT}"
+          cp -r templates/project "$DEST"
+          printf '%s' "$SDD_CONTENT" > "$DEST/SDD.md"
+
+      - name: Validate the drafted SDD keeps the amendments marker
+        env:
+          PROJECT: ${{ inputs.project }}
+        run: |
+          if ! grep -qF '<!-- ORACLE:AMENDMENTS -->' "projects/${PROJECT}/SDD.md"; then
+            echo "Drafted SDD.md is missing the <!-- ORACLE:AMENDMENTS --> marker required by amend-sdd.yml and convention.yml." >&2
+            exit 1
+          fi
+
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT: ${{ inputs.project }}
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: |
+          BRANCH="create/${PROJECT}/$(date -u +%Y%m%d-%H%M%S)"
+          git config user.name "baker-oracle[bot]"
+          git config user.email "oracle@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add "projects/${PROJECT}"
+          git commit -m "New constitution: ${PROJECT_NAME} (${PROJECT})"
+          git push origin "$BRANCH"
+          gh pr create \
+            --title "New project: ${PROJECT_NAME} (${PROJECT})" \
+            --body "$(printf 'Drafted with the Oracle for **%s** (`%s`).\n\nThis founds projects/%s/ from the template. Nothing exists until this PR is merged — review the constitution as carefully as the code it will govern.' "$PROJECT_NAME" "$PROJECT" "$PROJECT")" \
+            --base main \
+            --head "$BRANCH"
