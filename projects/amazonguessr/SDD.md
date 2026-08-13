@@ -74,3 +74,19 @@ whose merge is the act of ratification. After ratification, the body is
 authoritative again.
 
 <!-- ORACLE:AMENDMENTS -->
+
+### 2026-08-13 — Networked real-time multiplayer (time attack)
+
+**Proposed by:** Luis Bin
+
+**Amendment:**
+
+**Amends:** Section 3 (Locked decision: Multiplayer — "Local hotseat") and Section 4 (Out of scope: "Online/real-time multiplayer, lobbies, accounts").
+
+**Change:** Add a networked "time attack" mode where players join a shared room from their own devices and race the same clock in real time, with live shared state. Local hotseat remains the default/fallback mode.
+
+**Scope guard (to keep this from eating v0):** No accounts and no persistence — ephemeral rooms via a shareable code, in-memory server state only. This deliberately stays inside the *rest* of Section 4 (no accounts, no cross-session leaderboards).
+
+**Justification (recorded verbatim):**
+
+> Time attack on separate devices is the game's most shareable and most fun form; hotseat undersells it. The `ProductSource` seam and the pure engine (Principle 4) already isolate game logic from I/O, so a network transport can slot behind the existing boundaries without rewriting scoring. The change is bounded by a scope guard — ephemeral rooms via a shareable code, in-memory server state only, no accounts and no persistence — so it stays inside the rest of Section 4 and does not open the door to lobbies/accounts/leaderboards. Local hotseat remains the default mode so v0 stays playable per Principle 2.
