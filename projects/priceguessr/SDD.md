@@ -74,3 +74,29 @@ whose merge is the act of ratification. After ratification, the body is
 authoritative again.
 
 <!-- ORACLE:AMENDMENTS -->
+
+### 2026-08-17 — Replace local hotseat with daily challenge as the v0 mode
+
+**Proposed by:** francois
+
+**Amendment:**
+
+## Amendment: Daily challenge replaces local hotseat
+
+**Section 3 — Locked v0 decisions.** The `Multiplayer` row is changed:
+
+| Decision    | v0 choice (new)                    | Rationale |
+|-------------|------------------------------------|-----------|
+| Multiplayer | **Daily challenge** (solo, shared daily product set) | No backend/accounts/network; one seeded set of products per day, same for everyone; more shareable than hotseat |
+
+The local hotseat (pass-the-device) mode is **removed** from v0.
+
+**Section 5 — Definition of done (v0)** is amended to:
+
+> A single player opens the game, plays through the day's shared set of products guessing prices, sees their per-product and final score, and at the end can click through to each product via an affiliate link.
+
+**Section 4 — Out of scope** is unchanged. The daily challenge as shipped uses a date-derived seed for product selection and does not persist scores or leaderboards across sessions; cross-session persistence remains out of scope for v0.
+
+**Justification (recorded verbatim):**
+
+> The daily challenge mode is already built and is the direction the project is taking. The hotseat mode is being removed in favour of it. The daily is more shareable (aligns with the Purpose in Section 1: "fun, fast, and shareable"), and as implemented it derives its product set from a date seed without persisting scores, so it stays within the Section 4 out-of-scope boundary on cross-session persistence.
